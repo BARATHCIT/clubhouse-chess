@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Admin sign in — Clubhouse Chess</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Source+Serif+4:opsz,wght@8..60,500;8..60,600;8..60,700&family=Inter:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+<div class="board-texture"></div>
+<main class="page">
+<section class="lobby">
+  <div class="lobby-card" style="max-width:420px;">
+    <span class="eyebrow">Tournament control</span>
+    <h1>Admin sign in</h1>
+    <p class="lobby-sub">For the tournament organizer only.</p>
+    <form method="POST" class="login-form" style="text-align:left;">
+      <label for="username">Username</label>
+      <input id="username" name="username" type="text" autofocus required>
+      <label for="password">Password</label>
+      <input id="password" name="password" type="password" required>
+      {% if error %}<p class="form-error">{{ error }}</p>{% endif %}
+      <button type="submit" class="cta-button">Sign in</button>
+    </form>
+  </div>
+</section>
+</main>
+</body>
+</html>

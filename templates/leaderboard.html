@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% block title %}Standings — Clubhouse Chess{% endblock %}
+{% block content %}
+<section class="standings">
+  <div class="standings-head">
+    <span class="eyebrow">Season standings</span>
+    <h1>The wall board</h1>
+    <p class="lobby-sub">Ranked by rating. Play a game to claim your slot.</p>
+  </div>
+
+  <div class="wall-board">
+    <div class="wall-row wall-row-header">
+      <span class="wall-rank">#</span>
+      <span class="wall-name">Player</span>
+      <span class="wall-rating">Rating</span>
+      <span class="wall-record">W</span>
+      <span class="wall-record">L</span>
+      <span class="wall-record">D</span>
+      <span class="wall-games">GP</span>
+    </div>
+    {% for row in ranked %}
+    <div class="wall-row {{ 'is-you' if row['id'] == user['id'] else '' }}">
+      <span class="wall-rank">{{ loop.index }}</span>
+      <span class="wall-name">{{ row['display_name'] }}</span>
+      <span class="wall-rating">{{ row['rating'] }}</span>
+      <span class="wall-record">{{ row['wins'] }}</span>
+      <span class="wall-record">{{ row['losses'] }}</span>
+      <span class="wall-record">{{ row['draws'] }}</span>
+      <span class="wall-games">{{ row['games_played'] }}</span>
+    </div>
+    {% else %}
+    <div class="wall-empty">No games played yet. Be the first to take a seat.</div>
+    {% endfor %}
+  </div>
+
+  {% set unranked = everyone | rejectattr('games_played', 'gt', 0) | list %}
+  {% if unranked %}
+  <div class="standings-foot">
+    <span class="eyebrow">Waiting to debut</span>
+    <p class="foot-names">{{ unranked | map(attribute='display_name') | join(', ') }}</p>
+  </div>
+  {% endif %}
+</section>
+{% endblock %}

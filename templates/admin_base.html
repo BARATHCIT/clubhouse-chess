@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>{% block title %}Admin — Clubhouse Chess{% endblock %}</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Source+Serif+4:opsz,wght@8..60,500;8..60,600;8..60,700&family=Inter:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+{% block head %}{% endblock %}
+</head>
+<body>
+<div class="board-texture"></div>
+<header class="topbar">
+  <a class="brand" href="{{ url_for('admin_dashboard') }}">
+    <span class="brand-glyph">&#9822;</span>
+    <span class="brand-word">Clubhouse<em>Chess</em> <span style="opacity:.55;font-size:12px;">— Admin</span></span>
+  </a>
+  <nav class="topnav">
+    <a href="{{ url_for('admin_dashboard') }}" class="{{ 'is-active' if request.endpoint=='admin_dashboard' else '' }}">Dashboard</a>
+    <a href="{{ url_for('admin_roster') }}" class="{{ 'is-active' if request.endpoint=='admin_roster' else '' }}">Roster</a>
+    <a href="{{ url_for('admin_fixtures', round_code='1') }}" class="{{ 'is-active' if request.endpoint=='admin_fixtures' and round_code=='1' else '' }}">Round 1</a>
+    <a href="{{ url_for('admin_fixtures', round_code='2') }}" class="{{ 'is-active' if request.endpoint=='admin_fixtures' and round_code=='2' else '' }}">Round 2</a>
+    <a href="{{ url_for('admin_fixtures', round_code='3') }}" class="{{ 'is-active' if request.endpoint=='admin_fixtures' and round_code=='3' else '' }}">Round 3</a>
+    <a href="{{ url_for('admin_fixtures', round_code='final') }}" class="{{ 'is-active' if request.endpoint=='admin_fixtures' and round_code=='final' else '' }}">Final</a>
+  </nav>
+  <div class="whoami">
+    <a class="logout" href="{{ url_for('admin_logout') }}">Sign out</a>
+  </div>
+</header>
+<main class="page">
+{% block content %}{% endblock %}
+</main>
+{% block scripts %}{% endblock %}
+</body>
+</html>

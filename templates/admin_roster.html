@@ -1,0 +1,41 @@
+{% extends "admin_base.html" %}
+{% block title %}Roster — Clubhouse Chess Admin{% endblock %}
+{% block content %}
+<section class="standings">
+  <div class="standings-head" style="text-align:left;">
+    <span class="eyebrow">Tournament roster</span>
+    <h1>Assign teams &amp; boards</h1>
+    <p class="lobby-sub" style="margin:0;">Every registered player below. Pick a team (A&ndash;H) and board slot (1&ndash;5) for each, then save. Each team should end up with exactly 5 players, one per board.</p>
+  </div>
+
+  <div class="wall-board" style="margin-top:24px;">
+    <div class="wall-row wall-row-header" style="grid-template-columns: 1fr 140px 100px 90px;">
+      <span class="wall-name">Player</span>
+      <span class="wall-name">Team</span>
+      <span class="wall-name">Board</span>
+      <span class="wall-name"></span>
+    </div>
+    {% for p in roster %}
+    <form method="POST" action="{{ url_for('admin_roster') }}" class="wall-row" style="grid-template-columns: 1fr 140px 100px 90px; align-items:center;">
+      <input type="hidden" name="user_id" value="{{ p['id'] }}">
+      <span class="wall-name">{{ p['display_name'] }} <span style="opacity:.5; font-size:12px;">({{ p['identifier'] }})</span></span>
+      <select name="team_code" style="padding:6px 8px; border-radius:4px; border:1px solid rgba(32,26,19,.2); font-family:var(--font-mono);">
+        <option value="">&mdash;</option>
+        {% for t in teams %}
+        <option value="{{ t.code }}" {{ 'selected' if p['team_code'] == t.code else '' }}>{{ t.code }} (Group {{ t.group }})</option>
+        {% endfor %}
+      </select>
+      <select name="board_slot" style="padding:6px 8px; border-radius:4px; border:1px solid rgba(32,26,19,.2); font-family:var(--font-mono);">
+        <option value="">&mdash;</option>
+        {% for n in range(1, 6) %}
+        <option value="{{ n }}" {{ 'selected' if p['board_slot'] == n else '' }}>{{ n }}</option>
+        {% endfor %}
+      </select>
+      <button type="submit" class="ghost-button" style="color: var(--walnut); border-color: rgba(74,50,35,.35);">Save</button>
+    </form>
+    {% else %}
+    <div class="wall-empty">No players have signed in yet. Share the site link so people can register first.</div>
+    {% endfor %}
+  </div>
+</section>
+{% endblock %}

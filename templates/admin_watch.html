@@ -1,0 +1,53 @@
+{% extends "admin_base.html" %}
+{% block title %}Watching — Clubhouse Chess Admin{% endblock %}
+
+{% block head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='vendor/chessboard/css/chessboard-1.0.0.min.css') }}">
+{% endblock %}
+
+{% block content %}
+<section class="game-room" data-room="{{ room_id }}">
+  <div class="player-strip player-strip-top">
+    <span class="player-piece">&#9812;</span>
+    <span class="player-name">{{ black['display_name'] }}
+      {% if fixture %}<span style="opacity:.6;">(Team {{ fixture['team_away'] }}, Board {{ fixture['board'] }})</span>{% endif %}
+    </span>
+    <span class="player-clock" id="topPlayerClock" style="display:none; margin-left:auto;"></span>
+  </div>
+
+  <div class="board-wrap">
+    <div id="board" class="board"></div>
+    <div id="gameOverOverlay" class="game-over-overlay" style="display:none;">
+      <div class="game-over-card">
+        <h2 id="gameOverTitle">Game over</h2>
+        <p id="gameOverDetail"></p>
+        {% if fixture %}
+        <a href="{{ url_for('admin_fixtures', round_code=fixture['round']) }}" class="cta-button">Back to fixtures</a>
+        {% else %}
+        <a href="{{ url_for('admin_dashboard') }}" class="cta-button">Back to dashboard</a>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+
+  <div class="player-strip player-strip-bottom">
+    <span class="player-piece">&#9818;</span>
+    <span class="player-name">{{ white['display_name'] }}
+      {% if fixture %}<span style="opacity:.6;">(Team {{ fixture['team_home'] }}, Board {{ fixture['board'] }})</span>{% endif %}
+    </span>
+    <span class="player-clock" id="bottomPlayerClock" style="display:none; margin-left:auto;"></span>
+  </div>
+
+  <div class="game-controls">
+    <span id="turnIndicator" class="turn-indicator">White to move</span>
+    <span style="font-size:12px; color: rgba(243,236,220,.5);">Spectating — moves are made by the players</span>
+  </div>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='vendor/socketio/socket.io.min.js') }}"></script>
+<script src="{{ url_for('static', filename='vendor/jquery/jquery.min.js') }}"></script>
+<script src="{{ url_for('static', filename='vendor/chessboard/chessboard-1.0.0.min.js') }}"></script>
+<script src="{{ url_for('static', filename='js/admin_watch.js') }}"></script>
+{% endblock %}

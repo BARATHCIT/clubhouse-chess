@@ -1,0 +1,68 @@
+{% extends "admin_base.html" %}
+{% block title %}Round {{ round_code }} — Clubhouse Chess Admin{% endblock %}
+{% block content %}
+<section class="standings">
+  <div class="standings-head" style="text-align:left;">
+    <span class="eyebrow">{{ 'Grand Final' if round_code == 'final' else 'Group stage' }}</span>
+    <h1>{{ 'Grand Final' if round_code == 'final' else 'Round ' + round_code }}</h1>
+  </div>
+
+  {% if not fixtures %}
+  <div class="wall-board" style="margin-top:24px;">
+    <div class="wall-empty">
+      {% if round_code == 'final' %}
+        The Grand Final hasn't been set up yet — go to the Dashboard once both groups finish Round 3.
+      {% else %}
+        No fixtures found for this round.
+      {% endif %}
+    </div>
+  </div>
+  {% endif %}
+
+  {% set matchups = fixtures | groupby('team_home') %}
+  {% for home_code, home_fixtures in matchups %}
+    {% set away_groups = home_fixtures | groupby('team_away') %}
+    {% for away_code, boards in away_groups %}
+    <div class="wall-board" style="margin-top:24px;">
+      <div class="wall-row wall-row-header" style="grid-template-columns: 60px 1fr 40px 1fr 120px 140px;">
+        <span class="wall-name">Bd</span>
+        <span class="wall-name">Team {{ home_code }} (White)</span>
+        <span class="wall-name"></span>
+        <span class="wall-name">Team {{ away_code }} (Black)</span>
+        <span class="wall-name">Status</span>
+        <span class="wall-name"></span>
+      </div>
+      {% for f in boards %}
+      <div class="wall-row" style="grid-template-columns: 60px 1fr 40px 1fr 120px 140px; align-items:center;">
+        <span class="wall-rank">{{ f.board }}</span>
+        <span class="wall-name">
+          {{ f.home_player['display_name'] if f.home_player else '(unassigned board ' + f.home_slot|string + ')' }}
+        </span>
+        <span style="text-align:center; opacity:.5;">vs</span>
+        <span class="wall-name">
+          {{ f.away_player['display_name'] if f.away_player else '(unassigned board ' + f.away_slot|string + ')' }}
+        </span>
+        <span class="wall-record" style="text-align:left;">
+          {% if f.status == 'finished' %}
+            {% if f.result == 'home' %}Team {{ home_code }} won
+            {% elif f.result == 'away' %}Team {{ away_code }} won
+            {% else %}Draw{% endif %}
+          {% elif f.status == 'live' %}In progress
+          {% else %}Not started{% endif %}
+        </span>
+        <span>
+          {% if f.status == 'pending' and f.home_player and f.away_player %}
+          <form method="POST" action="{{ url_for('admin_start_fixture', fixture_id=f.id) }}">
+            <button type="submit" class="ghost-button" style="color: var(--walnut); border-color: rgba(74,50,35,.35);">Start</button>
+          </form>
+          {% elif f.status == 'live' %}
+          <a href="{{ url_for('admin_watch', room_id=f.room_id) }}" class="ghost-button" style="color: var(--walnut); border-color: rgba(74,50,35,.35); text-decoration:none; display:inline-block;">Watch live</a>
+          {% endif %}
+        </span>
+      </div>
+      {% endfor %}
+    </div>
+    {% endfor %}
+  {% endfor %}
+</section>
+{% endblock %}

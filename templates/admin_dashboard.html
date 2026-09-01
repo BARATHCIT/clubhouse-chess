@@ -1,0 +1,89 @@
+{% extends "admin_base.html" %}
+{% block title %}Admin Dashboard — Clubhouse Chess{% endblock %}
+{% block content %}
+<section class="standings">
+  <div class="standings-head" style="text-align:left;">
+    <span class="eyebrow">Tournament control</span>
+    <h1>Admin dashboard</h1>
+    <p class="lobby-sub" style="margin:0;">
+      Roster: <strong>{{ assigned_count }} / {{ total_count }}</strong> registered players assigned to a team &amp; board.
+      {% if assigned_count < total_count %}
+        <a href="{{ url_for('admin_roster') }}">Finish assigning roster &rarr;</a>
+      {% endif %}
+    </p>
+  </div>
+
+  <div style="display:grid; grid-template-columns:1fr 1fr; gap:24px; margin-top:32px;">
+    <div>
+      <h2 style="font-family:var(--font-display); color:var(--ivory); font-size:20px;">Group 1</h2>
+      <div class="wall-board">
+        <div class="wall-row wall-row-header">
+          <span class="wall-rank">#</span>
+          <span class="wall-name">Team</span>
+          <span class="wall-rating">LP</span>
+          <span class="wall-record">BP</span>
+          <span class="wall-record"></span>
+          <span class="wall-record"></span>
+          <span class="wall-games">Played</span>
+        </div>
+        {% for t in group1 %}
+        <div class="wall-row">
+          <span class="wall-rank">{{ loop.index }}</span>
+          <span class="wall-name">Team {{ t.code }}</span>
+          <span class="wall-rating">{{ t.league_points }}</span>
+          <span class="wall-record">{{ t.board_points }}</span>
+          <span class="wall-record"></span>
+          <span class="wall-record"></span>
+          <span class="wall-games">{{ t.played }}</span>
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+    <div>
+      <h2 style="font-family:var(--font-display); color:var(--ivory); font-size:20px;">Group 2</h2>
+      <div class="wall-board">
+        <div class="wall-row wall-row-header">
+          <span class="wall-rank">#</span>
+          <span class="wall-name">Team</span>
+          <span class="wall-rating">LP</span>
+          <span class="wall-record">BP</span>
+          <span class="wall-record"></span>
+          <span class="wall-record"></span>
+          <span class="wall-games">Played</span>
+        </div>
+        {% for t in group2 %}
+        <div class="wall-row">
+          <span class="wall-rank">{{ loop.index }}</span>
+          <span class="wall-name">Team {{ t.code }}</span>
+          <span class="wall-rating">{{ t.league_points }}</span>
+          <span class="wall-record">{{ t.board_points }}</span>
+          <span class="wall-record"></span>
+          <span class="wall-record"></span>
+          <span class="wall-games">{{ t.played }}</span>
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+
+  {% set g1_ready = group1 and group1[0].played == 3 %}
+  {% set g2_ready = group2 and group2[0].played == 3 %}
+  <div class="lobby-card" style="margin-top:32px; text-align:left;">
+    <span class="eyebrow">Grand final</span>
+    <h2 style="font-family:var(--font-display); font-size:22px; margin:0 0 12px;">Set up the final</h2>
+    {% if g1_ready and g2_ready %}
+    <p class="lobby-sub" style="margin:0 0 16px;">
+      Group leaders: <strong>Team {{ group1[0].code }}</strong> (Group 1) vs <strong>Team {{ group2[0].code }}</strong> (Group 2).
+      If there's a tie at the top, double-check board points / head-to-head before confirming.
+    </p>
+    <form method="POST" action="{{ url_for('admin_setup_final') }}" style="display:flex; gap:12px; align-items:center;">
+      <input type="hidden" name="team_home" value="{{ group1[0].code }}">
+      <input type="hidden" name="team_away" value="{{ group2[0].code }}">
+      <button type="submit" class="cta-button" style="margin:0;">Create Grand Final: Team {{ group1[0].code }} vs Team {{ group2[0].code }}</button>
+    </form>
+    {% else %}
+    <p class="lobby-sub" style="margin:0;">Both groups need to finish all 3 rounds before the Grand Final can be set up.</p>
+    {% endif %}
+  </div>
+</section>
+{% endblock %}

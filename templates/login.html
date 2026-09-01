@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% block title %}Sign in — Clubhouse Chess{% endblock %}
+{% block content %}
+<section class="login-hall">
+  <div class="login-panel">
+    <div class="login-crest">&#9812;</div>
+    <h1>Clubhouse Chess</h1>
+    <p class="login-sub">The company chess room. Sign in, get paired at random, climb the standings board.</p>
+
+    <form method="POST" class="login-form">
+      <label for="identifier">Gmail address or name</label>
+      <input id="identifier" name="identifier" type="text" placeholder="you@company.com or Jordan Lee" autofocus required>
+
+      <label for="display_name">Display name <span class="optional">(optional)</span></label>
+      <input id="display_name" name="display_name" type="text" placeholder="What opponents will see">
+
+      {% if error %}<p class="form-error">{{ error }}</p>{% endif %}
+
+      <button type="submit" class="cta-button">Enter the clubhouse</button>
+    </form>
+    <p class="login-note">No password needed — this is an internal tool. Your Gmail address or name is your seat at the table.</p>
+  </div>
+
+  <div class="login-side" aria-hidden="true">
+    <div class="captured-row">
+      <span>&#9814;</span><span>&#9815;</span><span>&#9816;</span><span>&#9817;</span><span>&#9818;</span>
+    </div>
+    <div class="side-quote">
+      <p>"Every chess master was once a beginner."</p>
+      <span>— Irving Chernev</span>
+    </div>
+  </div>
+</section>
+{% endblock %}

@@ -1,0 +1,106 @@
+{% extends "base.html" %}
+{% block title %}Tournament — Clubhouse Chess{% endblock %}
+{% block content %}
+<section class="standings">
+  <div class="standings-head">
+    <span class="eyebrow">Orisenc Inter-Regional Championship 2026</span>
+    <h1>Tournament</h1>
+    <p class="lobby-sub">8 teams, 2 groups, 3 rounds, one Grand Final.</p>
+  </div>
+
+  <div style="display:grid; grid-template-columns:1fr 1fr; gap:24px;">
+    <div>
+      <h2 style="font-family:var(--font-display); color:var(--ivory); font-size:20px;">Group 1</h2>
+      <div class="wall-board">
+        <div class="wall-row wall-row-header">
+          <span class="wall-rank">#</span>
+          <span class="wall-name">Team</span>
+          <span class="wall-rating">LP</span>
+          <span class="wall-record">BP</span>
+          <span class="wall-record"></span>
+          <span class="wall-record"></span>
+          <span class="wall-games">Played</span>
+        </div>
+        {% for t in group1 %}
+        <div class="wall-row">
+          <span class="wall-rank">{{ loop.index }}</span>
+          <span class="wall-name">Team {{ t.code }}</span>
+          <span class="wall-rating">{{ t.league_points }}</span>
+          <span class="wall-record">{{ t.board_points }}</span>
+          <span class="wall-record"></span>
+          <span class="wall-record"></span>
+          <span class="wall-games">{{ t.played }}</span>
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+    <div>
+      <h2 style="font-family:var(--font-display); color:var(--ivory); font-size:20px;">Group 2</h2>
+      <div class="wall-board">
+        <div class="wall-row wall-row-header">
+          <span class="wall-rank">#</span>
+          <span class="wall-name">Team</span>
+          <span class="wall-rating">LP</span>
+          <span class="wall-record">BP</span>
+          <span class="wall-record"></span>
+          <span class="wall-record"></span>
+          <span class="wall-games">Played</span>
+        </div>
+        {% for t in group2 %}
+        <div class="wall-row">
+          <span class="wall-rank">{{ loop.index }}</span>
+          <span class="wall-name">Team {{ t.code }}</span>
+          <span class="wall-rating">{{ t.league_points }}</span>
+          <span class="wall-record">{{ t.board_points }}</span>
+          <span class="wall-record"></span>
+          <span class="wall-record"></span>
+          <span class="wall-games">{{ t.played }}</span>
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+
+  {% for round_code in ['1', '2', '3', 'final'] %}
+  {% set fixtures = rounds[round_code] %}
+  {% if fixtures %}
+  <div style="margin-top:36px;">
+    <h2 style="font-family:var(--font-display); color:var(--ivory); font-size:22px;">
+      {{ 'Grand Final' if round_code == 'final' else 'Round ' + round_code }}
+    </h2>
+    {% set matchups = fixtures | groupby('team_home') %}
+    {% for home_code, home_fixtures in matchups %}
+      {% set away_groups = home_fixtures | groupby('team_away') %}
+      {% for away_code, boards in away_groups %}
+      <div class="wall-board" style="margin-top:14px;">
+        <div class="wall-row wall-row-header">
+          <span class="wall-rank">Bd</span>
+          <span class="wall-name">Team {{ home_code }}</span>
+          <span class="wall-rating"></span>
+          <span class="wall-record">Team {{ away_code }}</span>
+          <span class="wall-record"></span>
+          <span class="wall-games">Result</span>
+        </div>
+        {% for f in boards %}
+        <div class="wall-row">
+          <span class="wall-rank">{{ f.board }}</span>
+          <span class="wall-name">{{ f.home_player['display_name'] if f.home_player else '—' }}</span>
+          <span class="wall-rating"></span>
+          <span class="wall-record">{{ f.away_player['display_name'] if f.away_player else '—' }}</span>
+          <span class="wall-record"></span>
+          <span class="wall-games">
+            {% if f.status == 'finished' %}
+              {% if f.result == 'home' %}{{ home_code }} won{% elif f.result == 'away' %}{{ away_code }} won{% else %}Draw{% endif %}
+            {% elif f.status == 'live' %}Live
+            {% else %}—{% endif %}
+          </span>
+        </div>
+        {% endfor %}
+      </div>
+      {% endfor %}
+    {% endfor %}
+  </div>
+  {% endif %}
+  {% endfor %}
+</section>
+{% endblock %}

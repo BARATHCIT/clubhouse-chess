@@ -1,0 +1,634 @@
+/* ==========================================================================
+   Clubhouse Chess — visual identity
+   Palette: felt green board, ivory paper, walnut wood, brass/gold accent
+   Type: Source Serif 4 (display) / Inter (UI) / IBM Plex Mono (numbers)
+   ========================================================================== */
+
+:root {
+  --felt-green: #223229;
+  --felt-green-deep: #17231c;
+  --ivory: #f3ecdc;
+  --ivory-dim: #e7ddc6;
+  --walnut: #4a3223;
+  --walnut-dark: #2e1f16;
+  --gold: #c9a35e;
+  --gold-bright: #e0be82;
+  --rust: #a35638;
+  --ink: #201a13;
+  --ink-soft: #58503f;
+  --board-light: #eee3c8;
+  --board-dark: #7c9473;
+
+  --font-display: "Source Serif 4", Georgia, serif;
+  --font-body: "Inter", -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-mono: "IBM Plex Mono", "SFMono-Regular", monospace;
+
+  --radius: 6px;
+  --shadow-card: 0 18px 40px -20px rgba(23, 35, 28, 0.55);
+}
+
+* { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  padding: 0;
+  background: var(--felt-green-deep);
+  color: var(--ink);
+  font-family: var(--font-body);
+}
+
+body {
+  min-height: 100vh;
+  position: relative;
+}
+
+/* subtle diagonal felt texture using layered radial gradients */
+.board-texture {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(circle at 15% 20%, rgba(201, 163, 94, 0.05), transparent 45%),
+    radial-gradient(circle at 85% 80%, rgba(201, 163, 94, 0.04), transparent 40%),
+    linear-gradient(160deg, var(--felt-green) 0%, var(--felt-green-deep) 100%);
+}
+
+a { color: inherit; text-decoration: none; }
+button { font-family: inherit; cursor: pointer; }
+
+/* -------------------------------------------------------------------- */
+/* Topbar                                                                */
+/* -------------------------------------------------------------------- */
+
+.topbar {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 18px 32px;
+  border-bottom: 1px solid rgba(201, 163, 94, 0.18);
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--ivory);
+}
+
+.brand-glyph {
+  font-size: 26px;
+  color: var(--gold);
+}
+
+.brand-word {
+  font-family: var(--font-display);
+  font-size: 19px;
+  letter-spacing: 0.01em;
+}
+
+.brand-word em {
+  font-style: normal;
+  color: var(--gold-bright);
+}
+
+.topnav {
+  display: flex;
+  gap: 28px;
+}
+
+.topnav a {
+  color: rgba(243, 236, 220, 0.65);
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  padding-bottom: 4px;
+  border-bottom: 2px solid transparent;
+  transition: color 0.15s ease, border-color 0.15s ease;
+}
+
+.topnav a:hover { color: var(--ivory); }
+.topnav a.is-active { color: var(--gold-bright); border-color: var(--gold); }
+
+.whoami {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.rating-chip {
+  font-family: var(--font-mono);
+  font-weight: 600;
+  font-size: 13px;
+  background: rgba(201, 163, 94, 0.15);
+  border: 1px solid rgba(201, 163, 94, 0.4);
+  color: var(--gold-bright);
+  padding: 4px 10px;
+  border-radius: 100px;
+}
+
+.who-name {
+  color: var(--ivory);
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.logout {
+  font-size: 13px;
+  color: rgba(243, 236, 220, 0.5);
+  border-bottom: 1px solid rgba(243, 236, 220, 0.25);
+}
+.logout:hover { color: var(--ivory); }
+
+/* -------------------------------------------------------------------- */
+/* Page shell                                                            */
+/* -------------------------------------------------------------------- */
+
+.page {
+  position: relative;
+  z-index: 1;
+  max-width: 1080px;
+  margin: 0 auto;
+  padding: 48px 24px 80px;
+}
+
+.eyebrow {
+  display: inline-block;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--gold);
+  margin-bottom: 10px;
+}
+
+/* -------------------------------------------------------------------- */
+/* Login                                                                 */
+/* -------------------------------------------------------------------- */
+
+.login-hall {
+  min-height: calc(100vh - 40px);
+  display: grid;
+  grid-template-columns: 1.1fr 0.9fr;
+  gap: 40px;
+  align-items: center;
+}
+
+.login-panel {
+  background: var(--ivory);
+  border-radius: var(--radius);
+  padding: 48px 44px;
+  box-shadow: var(--shadow-card);
+  max-width: 460px;
+}
+
+.login-crest {
+  font-size: 40px;
+  color: var(--walnut);
+  margin-bottom: 6px;
+}
+
+.login-panel h1 {
+  font-family: var(--font-display);
+  font-size: 32px;
+  margin: 0 0 12px;
+  color: var(--ink);
+}
+
+.login-sub {
+  color: var(--ink-soft);
+  font-size: 15px;
+  line-height: 1.5;
+  margin: 0 0 28px;
+}
+
+.login-form {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.login-form label {
+  font-size: 12px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--ink-soft);
+  margin-top: 14px;
+}
+
+.login-form .optional {
+  text-transform: none;
+  font-weight: 400;
+  letter-spacing: 0;
+  opacity: 0.7;
+}
+
+.login-form input {
+  border: 1.5px solid rgba(32, 26, 19, 0.18);
+  background: #fffdf8;
+  border-radius: var(--radius);
+  padding: 12px 14px;
+  font-size: 15px;
+  font-family: var(--font-body);
+  color: var(--ink);
+  outline: none;
+  transition: border-color 0.15s ease;
+}
+
+.login-form input:focus { border-color: var(--gold); }
+
+.form-error {
+  color: var(--rust);
+  font-size: 13px;
+  margin: 10px 0 0;
+}
+
+.cta-button {
+  margin-top: 24px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  background: var(--walnut);
+  color: var(--ivory);
+  border: none;
+  border-radius: var(--radius);
+  padding: 14px 20px;
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  transition: background 0.15s ease, transform 0.1s ease;
+}
+
+.cta-button:hover { background: var(--walnut-dark); }
+.cta-button:active { transform: scale(0.98); }
+
+.login-note {
+  margin-top: 18px;
+  font-size: 12.5px;
+  color: var(--ink-soft);
+  line-height: 1.5;
+}
+
+.login-side {
+  color: var(--ivory);
+  padding: 20px;
+}
+
+.captured-row {
+  font-size: 46px;
+  color: var(--gold);
+  display: flex;
+  gap: 14px;
+  opacity: 0.85;
+  margin-bottom: 40px;
+}
+
+.side-quote p {
+  font-family: var(--font-display);
+  font-size: 24px;
+  line-height: 1.4;
+  color: var(--ivory);
+  margin: 0 0 10px;
+}
+
+.side-quote span {
+  font-size: 13px;
+  color: rgba(243, 236, 220, 0.6);
+}
+
+/* -------------------------------------------------------------------- */
+/* Lobby                                                                 */
+/* -------------------------------------------------------------------- */
+
+.lobby {
+  display: flex;
+  justify-content: center;
+}
+
+.lobby-card {
+  background: var(--ivory);
+  border-radius: var(--radius);
+  padding: 52px;
+  max-width: 560px;
+  width: 100%;
+  text-align: center;
+  box-shadow: var(--shadow-card);
+}
+
+.lobby-card h1 {
+  font-family: var(--font-display);
+  font-size: 30px;
+  margin: 0 0 12px;
+}
+
+.lobby-sub {
+  color: var(--ink-soft);
+  font-size: 15px;
+  line-height: 1.55;
+  max-width: 420px;
+  margin: 0 auto 36px;
+}
+
+.clock-widget {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  margin-bottom: 36px;
+}
+
+.clock-button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: 168px;
+  height: 168px;
+  border-radius: 50%;
+  border: 3px solid var(--walnut);
+  background: radial-gradient(circle at 35% 30%, #fffdf8, var(--ivory-dim));
+  box-shadow: 0 12px 30px -14px rgba(74, 50, 35, 0.55);
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+
+.clock-button:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 18px 36px -14px rgba(74, 50, 35, 0.6);
+}
+
+.clock-button.is-searching {
+  animation: pulse-ring 1.6s ease-in-out infinite;
+  border-color: var(--gold);
+}
+
+@keyframes pulse-ring {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(201, 163, 94, 0.35); }
+  50% { box-shadow: 0 0 0 14px rgba(201, 163, 94, 0); }
+}
+
+.clock-face {
+  font-size: 44px;
+  color: var(--walnut);
+}
+
+.clock-label {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--ink-soft);
+}
+
+.cancel-button {
+  border: none;
+  background: none;
+  color: var(--rust);
+  font-size: 13px;
+  font-weight: 600;
+  border-bottom: 1px solid rgba(163, 86, 56, 0.4);
+}
+
+.lobby-stats {
+  display: flex;
+  justify-content: center;
+  gap: 32px;
+  padding-top: 28px;
+  border-top: 1px solid rgba(32, 26, 19, 0.1);
+}
+
+.stat { display: flex; flex-direction: column; gap: 2px; }
+
+.stat-value {
+  font-family: var(--font-mono);
+  font-size: 22px;
+  font-weight: 600;
+  color: var(--walnut);
+}
+
+.stat-label {
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--ink-soft);
+}
+
+/* -------------------------------------------------------------------- */
+/* Game room                                                             */
+/* -------------------------------------------------------------------- */
+
+.game-room {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+}
+
+.player-strip {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  max-width: 480px;
+  background: rgba(243, 236, 220, 0.06);
+  border: 1px solid rgba(201, 163, 94, 0.18);
+  border-radius: var(--radius);
+  padding: 10px 16px;
+  color: var(--ivory);
+}
+
+.player-piece { font-size: 22px; color: var(--gold); }
+.player-name { font-weight: 600; font-size: 14.5px; }
+.player-right {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.player-rating {
+  font-family: var(--font-mono);
+  font-size: 13px;
+  color: var(--gold-bright);
+}
+.player-clock {
+  font-family: var(--font-mono);
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--ivory);
+  background: rgba(201, 163, 94, 0.12);
+  border: 1px solid rgba(201, 163, 94, 0.35);
+  padding: 3px 10px;
+  border-radius: 4px;
+  min-width: 58px;
+  text-align: center;
+}
+.player-clock.is-low {
+  color: var(--rust);
+  border-color: rgba(163, 86, 56, 0.6);
+  background: rgba(163, 86, 56, 0.14);
+}
+.player-clock.is-ticking {
+  border-color: var(--gold);
+}
+
+.board-wrap {
+  position: relative;
+  width: min(480px, 92vw);
+}
+
+.board { width: 100%; }
+
+.game-over-overlay {
+  position: absolute;
+  inset: 0;
+  background: rgba(23, 35, 28, 0.86);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--radius);
+}
+
+.game-over-card {
+  background: var(--ivory);
+  padding: 32px 36px;
+  border-radius: var(--radius);
+  text-align: center;
+  max-width: 320px;
+}
+
+.game-over-card h2 {
+  font-family: var(--font-display);
+  margin: 0 0 8px;
+  font-size: 24px;
+}
+
+.game-over-card p {
+  color: var(--ink-soft);
+  font-size: 14px;
+  margin: 0 0 20px;
+}
+
+.game-controls {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  max-width: 480px;
+  margin-top: 6px;
+}
+
+.turn-indicator {
+  font-family: var(--font-mono);
+  font-size: 13px;
+  color: var(--gold-bright);
+}
+
+.control-buttons { display: flex; gap: 10px; }
+
+.ghost-button {
+  background: transparent;
+  border: 1px solid rgba(201, 163, 94, 0.4);
+  color: var(--ivory);
+  padding: 8px 14px;
+  border-radius: var(--radius);
+  font-size: 13px;
+  font-weight: 600;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.ghost-button:hover { background: rgba(201, 163, 94, 0.12); border-color: var(--gold); }
+.ghost-danger:hover { background: rgba(163, 86, 56, 0.15); border-color: var(--rust); }
+
+/* chessboard.js square color overrides */
+.white-1e1d7 { background-color: var(--board-light) !important; }
+.black-3c85d { background-color: var(--board-dark) !important; }
+
+/* -------------------------------------------------------------------- */
+/* Standings / wall board                                                */
+/* -------------------------------------------------------------------- */
+
+.standings-head { text-align: center; margin-bottom: 32px; }
+
+.standings-head h1 {
+  font-family: var(--font-display);
+  font-size: 32px;
+  color: var(--ivory);
+  margin: 0 0 10px;
+}
+
+.standings-head .lobby-sub { color: rgba(243, 236, 220, 0.65); }
+
+.wall-board {
+  background: var(--ivory);
+  border-radius: var(--radius);
+  overflow: hidden;
+  box-shadow: var(--shadow-card);
+}
+
+.wall-row {
+  display: grid;
+  grid-template-columns: 48px 1fr 90px 48px 48px 48px 56px;
+  align-items: center;
+  padding: 12px 20px;
+  border-bottom: 1px solid rgba(32, 26, 19, 0.08);
+  font-size: 14px;
+}
+
+.wall-row:last-child { border-bottom: none; }
+
+.wall-row-header {
+  background: var(--walnut);
+  color: var(--ivory);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+.wall-row.is-you {
+  background: rgba(201, 163, 94, 0.14);
+  font-weight: 700;
+}
+
+.wall-rank { font-family: var(--font-mono); color: var(--ink-soft); }
+.wall-name { font-weight: 600; }
+.wall-rating { font-family: var(--font-mono); font-weight: 600; color: var(--walnut); }
+.wall-record { font-family: var(--font-mono); color: var(--ink-soft); text-align: center; }
+.wall-games { font-family: var(--font-mono); color: var(--ink-soft); text-align: right; }
+
+.wall-empty {
+  padding: 28px;
+  text-align: center;
+  color: var(--ink-soft);
+  font-size: 14px;
+}
+
+.standings-foot {
+  margin-top: 28px;
+  text-align: center;
+}
+
+.foot-names {
+  color: rgba(243, 236, 220, 0.6);
+  font-size: 13.5px;
+  max-width: 620px;
+  margin: 0 auto;
+}
+
+/* -------------------------------------------------------------------- */
+/* Responsive                                                            */
+/* -------------------------------------------------------------------- */
+
+@media (max-width: 760px) {
+  .login-hall { grid-template-columns: 1fr; }
+  .login-side { display: none; }
+  .login-panel { padding: 36px 26px; max-width: 100%; }
+  .topbar { flex-wrap: wrap; gap: 12px; padding: 16px; }
+  .wall-row { grid-template-columns: 32px 1fr 64px 32px 32px 32px 40px; padding: 10px 12px; font-size: 12.5px; }
+}

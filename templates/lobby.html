@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% block title %}Lobby — Clubhouse Chess{% endblock %}
+{% block content %}
+<section class="lobby">
+  <div class="lobby-card">
+    <span class="eyebrow">Table for two</span>
+    <h1>Ready to play, {{ user['display_name'] }}?</h1>
+    <p class="lobby-sub">Press the clock and we'll seat you with the next available opponent. Colors are assigned at random.</p>
+
+    <div class="clock-widget" id="clockWidget">
+      <button id="findMatchBtn" class="clock-button">
+        <span class="clock-face">&#9812;</span>
+        <span class="clock-label" id="clockLabel">Find a match</span>
+      </button>
+      <button id="cancelBtn" class="cancel-button" style="display:none;">Cancel search</button>
+    </div>
+
+    <div class="lobby-stats">
+      <div class="stat">
+        <span class="stat-value">{{ user['rating'] }}</span>
+        <span class="stat-label">Rating</span>
+      </div>
+      <div class="stat">
+        <span class="stat-value">{{ user['wins'] }}</span>
+        <span class="stat-label">Wins</span>
+      </div>
+      <div class="stat">
+        <span class="stat-value">{{ user['losses'] }}</span>
+        <span class="stat-label">Losses</span>
+      </div>
+      <div class="stat">
+        <span class="stat-value">{{ user['draws'] }}</span>
+        <span class="stat-label">Draws</span>
+      </div>
+    </div>
+  </div>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='vendor/socketio/socket.io.min.js') }}"></script>
+<script src="{{ url_for('static', filename='js/lobby.js') }}"></script>
+{% endblock %}

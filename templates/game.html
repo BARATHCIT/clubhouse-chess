@@ -1,0 +1,63 @@
+{% extends "base.html" %}
+{% block title %}Game — Clubhouse Chess{% endblock %}
+
+{% block head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='vendor/chessboard/css/chessboard-1.0.0.min.css') }}">
+{% endblock %}
+
+{% block content %}
+<section class="game-room" data-room="{{ room_id }}" data-color="{{ color }}">
+  <div class="player-strip player-strip-top">
+    <span class="player-piece">{{ '&#9812;' | safe if color == 'black' else '&#9818;' | safe }}</span>
+    <span class="player-name" id="topPlayerName">
+      {{ black['display_name'] if color != 'black' else white['display_name'] }}
+    </span>
+    <span class="player-right">
+      <span class="player-rating" id="topPlayerRating">
+        {{ black['rating'] if color != 'black' else white['rating'] }}
+      </span>
+      <span class="player-clock" id="topPlayerClock" style="display:none;">10:00</span>
+    </span>
+  </div>
+
+  <div class="board-wrap">
+    <div id="board" class="board"></div>
+    <div id="gameOverOverlay" class="game-over-overlay" style="display:none;">
+      <div class="game-over-card">
+        <h2 id="gameOverTitle">Game over</h2>
+        <p id="gameOverDetail"></p>
+        <a href="{{ url_for('lobby') }}" class="cta-button">Back to lobby</a>
+      </div>
+    </div>
+  </div>
+
+  <div class="player-strip player-strip-bottom">
+    <span class="player-piece">{{ '&#9818;' | safe if color == 'black' else '&#9812;' | safe }}</span>
+    <span class="player-name" id="bottomPlayerName">
+      {{ black['display_name'] if color == 'black' else white['display_name'] }}
+    </span>
+    <span class="player-right">
+      <span class="player-rating" id="bottomPlayerRating">
+        {{ black['rating'] if color == 'black' else white['rating'] }}
+      </span>
+      <span class="player-clock" id="bottomPlayerClock" style="display:none;">10:00</span>
+    </span>
+  </div>
+
+  <div class="game-controls">
+    <span id="turnIndicator" class="turn-indicator">White to move</span>
+    <div class="control-buttons">
+      <button id="offerDrawBtn" class="ghost-button">Offer draw</button>
+      <button id="resignBtn" class="ghost-button ghost-danger">Resign</button>
+    </div>
+  </div>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='vendor/socketio/socket.io.min.js') }}"></script>
+<script src="{{ url_for('static', filename='vendor/jquery/jquery.min.js') }}"></script>
+<script src="{{ url_for('static', filename='vendor/chessjs/chess.js') }}"></script>
+<script src="{{ url_for('static', filename='vendor/chessboard/chessboard-1.0.0.min.js') }}"></script>
+<script src="{{ url_for('static', filename='js/game.js') }}"></script>
+{% endblock %}

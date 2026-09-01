@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>{% block title %}Clubhouse Chess{% endblock %}</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Source+Serif+4:opsz,wght@8..60,500;8..60,600;8..60,700&family=Inter:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+{% block head %}{% endblock %}
+</head>
+<body>
+<div class="board-texture"></div>
+{% if user %}
+<header class="topbar">
+  <a class="brand" href="{{ url_for('lobby') }}">
+    <span class="brand-glyph">&#9822;</span>
+    <span class="brand-word">Clubhouse<em>Chess</em></span>
+  </a>
+  <nav class="topnav">
+    <a href="{{ url_for('lobby') }}" class="{{ 'is-active' if request.endpoint=='lobby' else '' }}">Play</a>
+    <a href="{{ url_for('leaderboard') }}" class="{{ 'is-active' if request.endpoint=='leaderboard' else '' }}">Standings</a>
+    <a href="{{ url_for('tournament_public') }}" class="{{ 'is-active' if request.endpoint=='tournament_public' else '' }}">Tournament</a>
+  </nav>
+  <div class="whoami">
+    <span class="rating-chip">{{ user['rating'] }}</span>
+    <span class="who-name">{{ user['display_name'] }}</span>
+    <a class="logout" href="{{ url_for('logout') }}">Sign out</a>
+  </div>
+</header>
+{% endif %}
+<main class="page">
+{% block content %}{% endblock %}
+</main>
+{% block scripts %}{% endblock %}
+</body>
+</html>
