@@ -26,7 +26,7 @@ from datetime import datetime
 from functools import wraps
 
 import chess
-from flask import Flask, g, redirect, render_template, request, session, url_for
+from flask import Flask, g, jsonify, redirect, render_template, request, session, url_for
 from flask_socketio import SocketIO, emit, join_room
 
 # --------------------------------------------------------------------------
@@ -178,6 +178,42 @@ def init_db():
     if "board_slot" not in existing_cols:
         conn.execute("ALTER TABLE users ADD COLUMN board_slot INTEGER")
 
+    # Persistent casual matchmaking is team-vs-team, not socket-vs-socket.
+    conn.execute(
+        """
+        CREATE TABLE IF NOT EXISTS matchmaking_queue (
+            team_code TEXT PRIMARY KEY,
+            user_id TEXT NOT NULL,
+            queued_at TEXT NOT NULL,
+            FOREIGN KEY (team_code) REFERENCES teams(code),
+            FOREIGN KEY (user_id) REFERENCES users(id)
+        )
+        """
+    )
+    conn.execute(
+        """
+        CREATE TABLE IF NOT EXISTS casual_matches (
+            id TEXT PRIMARY KEY,
+            white_team TEXT NOT NULL,
+            black_team TEXT NOT NULL,
+            white_id TEXT NOT NULL,
+            black_id TEXT NOT NULL,
+            status TEXT NOT NULL DEFAULT 'active',
+            winner TEXT,
+            room_id TEXT UNIQUE,
+            created_at TEXT NOT NULL,
+            ended_at TEXT,
+            FOREIGN KEY (white_team) REFERENCES teams(code),
+            FOREIGN KEY (black_team) REFERENCES teams(code),
+            FOREIGN KEY (white_id) REFERENCES users(id),
+            FOREIGN KEY (black_id) REFERENCES users(id)
+        )
+        """
+    )
+    conn.execute("CREATE INDEX IF NOT EXISTS idx_queue_time ON matchmaking_queue(queued_at)")
+    conn.execute("CREATE INDEX IF NOT EXISTS idx_matches_team_status ON casual_matches(white_team, black_team, status)")
+    conn.execute("CREATE INDEX IF NOT EXISTS idx_matches_players_status ON casual_matches(white_id, black_id, status)")
+
     # Seed teams
     for t in TEAMS:
         conn.execute(
@@ -319,6 +355,33 @@ def room_state(room_id):
 
 def public_user(row):
     return {"id": row["id"], "name": row["display_name"], "rating": row["rating"]}
+
+
+def player_team(user_id):
+    """Resolve the player's assigned team only from the authenticated DB user."""
+    return get_db().execute(
+        "SELECT team_code FROM users WHERE id = ? AND team_code IS NOT NULL", (user_id,)
+    ).fetchone()
+
+
+def active_match_for_team(team_code):
+    return get_db().execute(
+        """SELECT * FROM casual_matches
+           WHERE status = 'active' AND (white_team = ? OR black_team = ?)
+           ORDER BY created_at DESC LIMIT 1""",
+        (team_code, team_code),
+    ).fetchone()
+
+
+def match_payload(match, user_id):
+    white = get_user_by_id(match["white_id"])
+    black = get_user_by_id(match["black_id"])
+    return {
+        "match_id": match["id"], "room": match["room_id"],
+        "white": public_user(white), "black": public_user(black),
+        "white_team": match["white_team"], "black_team": match["black_team"],
+        "your_color": "white" if match["white_id"] == user_id else "black",
+    }
 
 
 # --------------------------------------------------------------------------
@@ -482,9 +545,11 @@ def game(room_id):
         return redirect(url_for("lobby"))
     user = get_user_by_id(session["user_id"])
     st = rooms[room_id]
+    if not session.get("is_admin") and user["id"] not in (st["white"], st["black"]):
+        return redirect(url_for("lobby"))
     white = get_user_by_id(st["white"])
     black = get_user_by_id(st["black"])
-    color = "white" if st["white"] == user["id"] else "black" if st["black"] == user["id"] else "spectator"
+    color = "white" if st["white"] == user["id"] else "black"
     return render_template(
         "game.html", user=user, room_id=room_id, color=color,
         white=white, black=black,
@@ -503,6 +568,31 @@ def leaderboard():
         "SELECT * FROM users ORDER BY rating DESC LIMIT 100"
     ).fetchall()
     return render_template("leaderboard.html", ranked=rows, everyone=everyone, user=get_user_by_id(session["user_id"]))
+
+
+@app.route("/api/matchmaking/status")
+def matchmaking_status():
+    user_id = session.get("user_id")
+    if not user_id:
+        return jsonify({"error": "login required"}), 401
+    team = player_team(user_id)
+    if not team:
+        return jsonify({"status": "unassigned"})
+    match = active_match_for_team(team["team_code"])
+    queued = get_db().execute("SELECT 1 FROM matchmaking_queue WHERE team_code = ?", (team["team_code"],)).fetchone()
+    return jsonify({"status": "matched" if match else "searching" if queued else "idle", "team": team["team_code"], "match": match_payload(match, user_id) if match else None})
+
+
+@app.route("/api/matchmaking/history")
+def matchmaking_history():
+    user_id = session.get("user_id")
+    if not user_id:
+        return jsonify({"error": "login required"}), 401
+    rows = get_db().execute(
+        """SELECT * FROM casual_matches WHERE white_id = ? OR black_id = ?
+           ORDER BY created_at DESC LIMIT 50""", (user_id, user_id)
+    ).fetchall()
+    return jsonify({"matches": [dict(row) for row in rows]})
 
 
 @app.route("/tournament")
@@ -568,12 +658,20 @@ def admin_roster():
     if request.method == "POST":
         user_id = request.form.get("user_id")
         team_code = request.form.get("team_code") or None
-        board_slot = request.form.get("board_slot") or None
-        db.execute(
-            "UPDATE users SET team_code = ?, board_slot = ? WHERE id = ?",
+        raw_slot = request.form.get("board_slot") or None
+        board_slot = int(raw_slot) if raw_slot and raw_slot.isdigit() else None
+        valid_team = team_code in {team["code"] for team in TEAMS} if team_code else True
+        valid_slot = board_slot is None or 1 <= board_slot <= 5
+        duplicate = db.execute(
+            "SELECT 1 FROM users WHERE team_code = ? AND board_slot = ? AND id <> ?",
             (team_code, board_slot, user_id),
-        )
-        db.commit()
+        ).fetchone() if team_code and board_slot else None
+        if valid_team and valid_slot and not duplicate:
+            db.execute(
+                "UPDATE users SET team_code = ?, board_slot = ? WHERE id = ?",
+                (team_code, board_slot, user_id),
+            )
+            db.commit()
         return redirect(url_for("admin_roster"))
     roster = get_roster()
     return render_template("admin_roster.html", roster=roster, teams=TEAMS)
@@ -681,73 +779,92 @@ def on_find_match():
     user_id = session.get("user_id")
     if not user_id:
         return
-    print(f"[find_match] user={user_id} pid={os.getpid()} queue_before={waiting_queue}", flush=True)
-    if user_id in waiting_queue:
-        return  # already searching
-
-    # try to find an opponent who isn't this same user. Skip (and drop) any
-    # stale entries left behind by someone who is no longer actually connected
-    # (e.g. they closed the tab entirely rather than just cycling connections).
-    opponent_id = None
-    still_waiting = []
-    for candidate in waiting_queue:
-        if candidate == user_id:
-            still_waiting.append(candidate)
-            continue
-        if opponent_id is None and user_to_sid.get(candidate):
-            opponent_id = candidate
-            continue
-        if user_to_sid.get(candidate):
-            still_waiting.append(candidate)
-        # else: candidate has no live connection at all — drop them
-    waiting_queue[:] = still_waiting
-
-    if opponent_id:
-        # opponent_id was already excluded from waiting_queue above
-        # randomly assign colors
-        import random
-        pair = [user_id, opponent_id]
-        random.shuffle(pair)
-        white_id, black_id = pair
-        room_id = new_room(white_id, black_id)
-        join_room(room_id)
-
-        white = get_user_by_id(white_id)
-        black = get_user_by_id(black_id)
-
-        for uid in (white_id, black_id):
-            sid = user_to_sid.get(uid)
-            if sid:
-                emit(
-                    "match_found",
-                    {
-                        "room": room_id,
-                        "white": public_user(white),
-                        "black": public_user(black),
-                        "your_color": "white" if uid == white_id else "black",
-                    },
-                    room=sid,
-                )
-    else:
-        waiting_queue.append(user_id)
-        print(f"[find_match] no opponent, queue_after={waiting_queue} pid={os.getpid()}", flush=True)
-        emit("searching", {"status": "searching"})
+    team = player_team(user_id)
+    if not team:
+        emit("matchmaking_error", {"reason": "An admin must assign you to a team before matchmaking."})
+        return
+    team_code = team["team_code"]
+    db = get_db()
+    try:
+        db.execute("BEGIN IMMEDIATE")
+        active = active_match_for_team(team_code)
+        if active:
+            db.commit()
+            room_id = active["room_id"]
+            join_room(room_id)
+            emit("match_found", match_payload(active, user_id))
+            return
+        queued = db.execute("SELECT * FROM matchmaking_queue WHERE team_code = ?", (team_code,)).fetchone()
+        if queued and queued["user_id"] == user_id:
+            db.commit()
+            emit("searching", {"status": "searching", "team": team_code})
+            return
+        opponent = db.execute(
+            """SELECT q.*, u.team_code FROM matchmaking_queue q JOIN users u ON u.id = q.user_id
+               WHERE q.team_code <> ? ORDER BY q.queued_at LIMIT 1""", (team_code,)
+        ).fetchone()
+        if opponent:
+            pair = [(user_id, team_code), (opponent["user_id"], opponent["team_code"])]
+            random.shuffle(pair)
+            (white_id, white_team), (black_id, black_team) = pair
+            room_id = new_room(white_id, black_id)
+            match_id = str(uuid.uuid4())
+            db.execute("DELETE FROM matchmaking_queue WHERE team_code IN (?, ?)", (team_code, opponent["team_code"]))
+            db.execute(
+                """INSERT INTO casual_matches
+                   (id, white_team, black_team, white_id, black_id, room_id, created_at)
+                   VALUES (?, ?, ?, ?, ?, ?, ?)""",
+                (match_id, white_team, black_team, white_id, black_id, room_id, datetime.utcnow().isoformat()),
+            )
+            db.commit()
+            join_room(room_id)
+            match = db.execute("SELECT * FROM casual_matches WHERE id = ?", (match_id,)).fetchone()
+            for uid in (white_id, black_id):
+                sid = user_to_sid.get(uid)
+                if sid:
+                    socketio.emit("match_found", match_payload(match, uid), to=sid)
+        else:
+            db.execute(
+                "INSERT OR REPLACE INTO matchmaking_queue (team_code, user_id, queued_at) VALUES (?, ?, ?)",
+                (team_code, user_id, datetime.utcnow().isoformat()),
+            )
+            db.commit()
+            emit("searching", {"status": "searching", "team": team_code})
+    except sqlite3.Error:
+        db.rollback()
+        emit("matchmaking_error", {"reason": "Matchmaking is temporarily unavailable. Please try again."})
 
 
 @socketio.on("cancel_search")
 def on_cancel_search():
     user_id = session.get("user_id")
-    if user_id in waiting_queue:
-        waiting_queue.remove(user_id)
+    team = player_team(user_id) if user_id else None
+    if team:
+        db = get_db()
+        db.execute("DELETE FROM matchmaking_queue WHERE team_code = ? AND user_id = ?", (team["team_code"], user_id))
+        db.commit()
     emit("search_cancelled", {})
+
+
+@socketio.on("match_status")
+def on_match_status():
+    user_id = session.get("user_id")
+    team = player_team(user_id) if user_id else None
+    match = active_match_for_team(team["team_code"]) if team else None
+    emit("match_status", match_payload(match, user_id) if match else {"status": "idle"})
 
 
 @socketio.on("join_game")
 def on_join_game(data):
+    user_id = session.get("user_id")
     room_id = data.get("room")
-    if room_id in rooms:
-        join_room(room_id)
-        emit("state_update", room_state(room_id), room=room_id)
+    if room_id in rooms and user_id:
+        st = rooms[room_id]
+        if session.get("is_admin") or user_id in (st["white"], st["black"]):
+            join_room(room_id)
+            emit("state_update", room_state(room_id), room=room_id)
+        else:
+            emit("move_rejected", {"reason": "not a player in this game"}, room=request.sid)
 
 
 @socketio.on("move")
@@ -840,6 +957,13 @@ def finish_game(room_id, forced_result=None, reason="checkmate"):
     deltas = update_ratings(st["white"], st["black"], result)
 
     db = get_db()
+    match = db.execute("SELECT * FROM casual_matches WHERE room_id = ? AND status = 'active'", (room_id,)).fetchone()
+    if match:
+        winner = result if result in ("white", "black") else "draw"
+        db.execute(
+            "UPDATE casual_matches SET status = 'finished', winner = ?, ended_at = ? WHERE id = ?",
+            (winner, datetime.utcnow().isoformat(), match["id"]),
+        )
     db.execute(
         "INSERT INTO games (id, white_id, black_id, result, pgn, started_at, ended_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
         (
