@@ -625,10 +625,195 @@ button { font-family: inherit; cursor: pointer; }
 /* Responsive                                                            */
 /* -------------------------------------------------------------------- */
 
+/* -------------------------------------------------------------------- */
+/* Reconnect banner                                                      */
+/* -------------------------------------------------------------------- */
+
+.conn-banner {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 60;
+  text-align: center;
+  padding: 9px 16px;
+  background: var(--rust);
+  color: var(--ivory);
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+  letter-spacing: 0.04em;
+  box-shadow: 0 4px 14px -6px rgba(0, 0, 0, 0.5);
+}
+
+/* -------------------------------------------------------------------- */
+/* Lobby layout with team card                                           */
+/* -------------------------------------------------------------------- */
+
+.lobby {
+  flex-wrap: wrap;
+  gap: 28px;
+  align-items: flex-start;
+}
+
+.team-card {
+  text-align: left;
+  max-width: 460px;
+}
+
+.team-title {
+  font-family: var(--font-display);
+  font-size: 26px;
+  margin: 6px 0 20px;
+  color: var(--walnut);
+}
+
+.team-empty {
+  color: var(--ink-soft);
+  font-size: 14px;
+  line-height: 1.55;
+}
+
+.team-roster {
+  list-style: none;
+  margin: 0 0 24px;
+  padding: 0;
+  border-top: 1px solid rgba(32, 26, 19, 0.1);
+}
+
+.team-member {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 4px;
+  border-bottom: 1px solid rgba(32, 26, 19, 0.08);
+  font-size: 14px;
+}
+
+.team-member .dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--ink-soft);
+  opacity: 0.4;
+  flex-shrink: 0;
+}
+
+.team-member.is-online .dot {
+  background: #4f8a5b;
+  opacity: 1;
+  box-shadow: 0 0 0 3px rgba(79, 138, 91, 0.2);
+}
+
+.team-member .member-name { font-weight: 600; flex: 1; }
+.team-member .member-rating {
+  font-family: var(--font-mono);
+  color: var(--walnut);
+  font-weight: 600;
+}
+
+.team-controls {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-bottom: 12px;
+}
+
+.team-find.is-searching {
+  opacity: 0.7;
+  cursor: default;
+}
+
+.team-status {
+  font-size: 13px;
+  color: var(--ink-soft);
+  min-height: 18px;
+  margin: 0 0 8px;
+}
+
+.team-link {
+  color: var(--walnut);
+  font-weight: 600;
+  border-bottom: 1px solid rgba(74, 50, 35, 0.4);
+}
+
+.match-found {
+  margin-top: 18px;
+  padding: 18px;
+  border-radius: 12px;
+  background: rgba(201, 163, 94, 0.12);
+  border: 1px solid rgba(201, 163, 94, 0.4);
+  text-align: center;
+}
+
+.match-badge {
+  display: inline-block;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--walnut);
+  margin-bottom: 10px;
+}
+
+.match-vs {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  font-family: var(--font-display);
+  font-size: 22px;
+  color: var(--ink);
+}
+
+.match-x {
+  font-family: var(--font-mono);
+  font-size: 13px;
+  color: var(--ink-soft);
+}
+
+.match-opp { color: var(--rust); }
+
+.team-history { margin-top: 26px; }
+
+.team-subhead {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--ink-soft);
+  margin: 0 0 12px;
+}
+
+.team-history .wall-row {
+  grid-template-columns: 1fr 70px 64px;
+}
+
+.wall-team { font-weight: 600; }
+.wall-score { font-family: var(--font-mono); text-align: center; color: var(--ink-soft); }
+
+.pill {
+  display: inline-block;
+  text-align: center;
+  padding: 3px 8px;
+  border-radius: 999px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 600;
+}
+.pill-win { background: rgba(79, 138, 91, 0.18); color: #3d6b47; }
+.pill-loss { background: rgba(163, 86, 56, 0.18); color: var(--rust); }
+.pill-draw { background: rgba(32, 26, 19, 0.1); color: var(--ink-soft); }
+
+/* -------------------------------------------------------------------- */
+/* Responsive                                                            */
+/* -------------------------------------------------------------------- */
+
 @media (max-width: 760px) {
   .login-hall { grid-template-columns: 1fr; }
   .login-side { display: none; }
   .login-panel { padding: 36px 26px; max-width: 100%; }
   .topbar { flex-wrap: wrap; gap: 12px; padding: 16px; }
   .wall-row { grid-template-columns: 32px 1fr 64px 32px 32px 32px 40px; padding: 10px 12px; font-size: 12.5px; }
+  .lobby { flex-direction: column; align-items: stretch; }
+  .team-card, .lobby-card { max-width: 100%; }
 }
