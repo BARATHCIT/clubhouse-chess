@@ -1,6 +1,9 @@
 {% extends "base.html" %}
 {% block title %}Lobby — Clubhouse Chess{% endblock %}
 {% block content %}
+<div id="connBanner" class="conn-banner" role="status" aria-live="polite" hidden>
+  Reconnecting…
+</div>
 <section class="lobby">
   <div class="lobby-card">
     <span class="eyebrow">Table for two</span>
@@ -32,6 +35,44 @@
         <span class="stat-value">{{ user['draws'] }}</span>
         <span class="stat-label">Draws</span>
       </div>
+    </div>
+  </div>
+
+  <div class="lobby-card team-card" id="teamCard">
+    <span class="eyebrow">Team match</span>
+    <h2 class="team-title" id="teamTitle">Loading your team…</h2>
+
+    <!-- No team assigned yet -->
+    <p class="team-empty" id="teamEmpty" hidden>
+      Your team has not been assigned yet. An admin will place you on a team before you can search for a team match.
+    </p>
+
+    <!-- Assigned: roster + controls -->
+    <div id="teamBody" hidden>
+      <ul class="team-roster" id="teamRoster"></ul>
+
+      <div class="team-controls">
+        <button id="teamFindBtn" class="cta-button team-find">Find Match</button>
+        <button id="teamCancelBtn" class="cancel-button" style="display:none;">Cancel search</button>
+      </div>
+
+      <p class="team-status" id="teamStatus" aria-live="polite"></p>
+
+      <!-- Match found / active -->
+      <div class="match-found" id="matchFound" hidden>
+        <span class="match-badge" id="matchBadge">Match found</span>
+        <div class="match-vs">
+          <span class="match-side" id="matchMyTeam"></span>
+          <span class="match-x">vs</span>
+          <span class="match-side match-opp" id="matchOpponent"></span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Match history -->
+    <div class="team-history" id="teamHistoryWrap" hidden>
+      <h3 class="team-subhead">Match history</h3>
+      <div class="wall-board" id="teamHistory"></div>
     </div>
   </div>
 </section>

@@ -20,6 +20,7 @@ Then open http://localhost:5000
 import os
 import random
 import sqlite3
+import threading
 import time
 import uuid
 from datetime import datetime
@@ -171,6 +172,45 @@ def init_db():
         """
     )
 
+    # --- team-vs-team queue matchmaking ---------------------------------
+    # A persistent match record between two whole teams. This is the source
+    # of truth for team matchmaking; the in-memory socket layer only pushes
+    # notifications about what's already committed here.
+    conn.execute(
+        """
+        CREATE TABLE IF NOT EXISTS matches (
+            id TEXT PRIMARY KEY,
+            team_a TEXT NOT NULL,
+            team_b TEXT NOT NULL,
+            status TEXT NOT NULL DEFAULT 'matched',
+            created_at TEXT NOT NULL,
+            started_at TEXT,
+            completed_at TEXT,
+            winner_team TEXT
+        )
+        """
+    )
+    # Teams currently searching for an opponent. team_code is the PRIMARY KEY
+    # so a team can only ever be queued once (INSERT OR IGNORE is a no-op on
+    # a concurrent double-click), which is part of the race-condition safety.
+    conn.execute(
+        """
+        CREATE TABLE IF NOT EXISTS team_queue (
+            team_code TEXT PRIMARY KEY,
+            queued_at TEXT NOT NULL,
+            queued_by TEXT
+        )
+        """
+    )
+    # Guards against two active matches existing for a team pair at once and
+    # speeds up the "does this team already have an active match?" lookups.
+    conn.execute(
+        "CREATE INDEX IF NOT EXISTS idx_matches_team_a ON matches(team_a, status)"
+    )
+    conn.execute(
+        "CREATE INDEX IF NOT EXISTS idx_matches_team_b ON matches(team_b, status)"
+    )
+
     # Add team_code / board_slot columns to users if they don't exist yet
     existing_cols = [r["name"] for r in conn.execute("PRAGMA table_info(users)")]
     if "team_code" not in existing_cols:
@@ -268,6 +308,12 @@ waiting_queue = []          # list of user_id waiting for a match
 sid_to_user = {}            # socket id -> user_id
 user_to_sid = {}            # user_id -> socket id
 rooms = {}                  # room_id -> game state dict
+
+# Serializes the team-matchmaking critical section so two teams that click
+# "Find Match" at nearly the same time can't create duplicate matches. Single
+# process (gunicorn -w 1 --threads N), so an in-process lock is sufficient and
+# is paired with the team_queue PRIMARY KEY + active-match checks in SQLite.
+matchmaking_lock = threading.Lock()
 
 
 def new_room(white_id, black_id, time_control=None):
@@ -437,6 +483,139 @@ def compute_standings(group_no):
 
 
 # --------------------------------------------------------------------------
+# Team-vs-team matchmaking helpers
+# --------------------------------------------------------------------------
+
+ACTIVE_MATCH_STATUSES = ("matched", "in_progress")
+
+
+def team_room(code):
+    return f"team:{code}"
+
+
+def team_display_name(code):
+    """Human label for a team. Teams are seeded as single letters (A-H)."""
+    if not code:
+        return None
+    return f"Team {code}"
+
+
+def get_user_team(user_id):
+    """Return the authenticated user's team_code from the DB, or None.
+
+    The team is ALWAYS read from the server-side user record — never from a
+    value supplied by the browser.
+    """
+    user = get_user_by_id(user_id)
+    if not user:
+        return None
+    return user["team_code"]
+
+
+def get_team_members(code):
+    db = get_db()
+    return db.execute(
+        "SELECT id, display_name, board_slot FROM users WHERE team_code = ? "
+        "ORDER BY board_slot IS NULL, board_slot, display_name",
+        (code,),
+    ).fetchall()
+
+
+def get_active_match_for_team(code, db=None):
+    db = db or get_db()
+    placeholders = ",".join("?" * len(ACTIVE_MATCH_STATUSES))
+    return db.execute(
+        f"""SELECT * FROM matches
+            WHERE (team_a = ? OR team_b = ?) AND status IN ({placeholders})
+            ORDER BY created_at DESC LIMIT 1""",
+        (code, code, *ACTIVE_MATCH_STATUSES),
+    ).fetchone()
+
+
+def match_view(row, my_team):
+    """DB match row -> client-facing dict from `my_team`'s perspective."""
+    if not row:
+        return None
+    opponent = row["team_b"] if row["team_a"] == my_team else row["team_a"]
+    return {
+        "id": row["id"],
+        "my_team": my_team,
+        "my_team_name": team_display_name(my_team),
+        "opponent": opponent,
+        "opponent_name": team_display_name(opponent),
+        "team_a": row["team_a"],
+        "team_b": row["team_b"],
+        "status": row["status"],
+        "created_at": row["created_at"],
+        "started_at": row["started_at"],
+        "completed_at": row["completed_at"],
+        "winner_team": row["winner_team"],
+    }
+
+
+def team_state(code):
+    """Full DB-sourced snapshot for a team: queue flag, active match, history.
+
+    This is the reconnect / initial-load source of truth. A dropped socket can
+    never lose a match, because the client re-reads this after reconnecting.
+    """
+    db = get_db()
+    in_queue = db.execute(
+        "SELECT 1 FROM team_queue WHERE team_code = ?", (code,)
+    ).fetchone() is not None
+    active = get_active_match_for_team(code, db=db)
+    history_rows = db.execute(
+        """SELECT * FROM matches
+           WHERE team_a = ? OR team_b = ?
+           ORDER BY created_at DESC LIMIT 50""",
+        (code, code),
+    ).fetchall()
+    members = get_team_members(code)
+    return {
+        "team": code,
+        "team_name": team_display_name(code),
+        "members": [
+            {"name": m["display_name"], "board_slot": m["board_slot"]}
+            for m in members
+        ],
+        "in_queue": in_queue,
+        "active_match": match_view(active, code),
+        "history": [match_view(r, code) for r in history_rows],
+    }
+
+
+def _notify_team(code, event, payload):
+    """Push an event to every currently-connected member of a team."""
+    socketio.emit(event, payload, room=team_room(code))
+
+
+def create_team_match(team_a, team_b, db=None):
+    """Atomically create a match record and clear both teams from the queue.
+
+    Caller MUST hold matchmaking_lock. Returns the new match row.
+    """
+    db = db or get_db()
+    match_id = str(uuid.uuid4())[:8]
+    now = datetime.utcnow().isoformat()
+    db.execute(
+        """INSERT INTO matches (id, team_a, team_b, status, created_at)
+           VALUES (?, ?, ?, 'matched', ?)""",
+        (match_id, team_a, team_b, now),
+    )
+    db.execute(
+        "DELETE FROM team_queue WHERE team_code IN (?, ?)", (team_a, team_b)
+    )
+    db.commit()
+    return db.execute("SELECT * FROM matches WHERE id = ?", (match_id,)).fetchone()
+
+
+def broadcast_match_found(match_row):
+    """Tell both teams about a freshly created match, each from its own POV."""
+    for code in (match_row["team_a"], match_row["team_b"]):
+        _notify_team(code, "team_match_found", match_view(match_row, code))
+
+
+# --------------------------------------------------------------------------
 # HTTP routes
 # --------------------------------------------------------------------------
 
@@ -522,6 +701,24 @@ def tournament_public():
         "tournament.html", user=get_user_by_id(session["user_id"]),
         group1=group1, group2=group2, rounds=rounds,
     )
+
+
+@app.route("/api/team/state")
+def api_team_state():
+    """DB-sourced team snapshot. Used for the initial page load and as a
+    non-realtime fallback if the socket is temporarily down — the match can
+    always be recovered from here, so a dropped connection never loses it."""
+    user_id = session.get("user_id")
+    if not user_id:
+        return {"error": "unauthenticated"}, 401
+    user = get_user_by_id(user_id)
+    if not user:
+        session.clear()
+        return {"error": "unauthenticated"}, 401
+    team_code = user["team_code"]
+    if not team_code:
+        return {"error": "no_team", "team": None}, 200
+    return team_state(team_code), 200
 
 
 # --------------------------------------------------------------------------
@@ -647,6 +844,98 @@ def admin_setup_final():
     return redirect(url_for("admin_fixtures", round_code="final"))
 
 
+@app.route("/admin/matches")
+@admin_required
+def admin_matches():
+    """Team matchmaking control: live queue, active matches, full history."""
+    db = get_db()
+    queue = db.execute(
+        "SELECT * FROM team_queue ORDER BY queued_at"
+    ).fetchall()
+    placeholders = ",".join("?" * len(ACTIVE_MATCH_STATUSES))
+    active = db.execute(
+        f"SELECT * FROM matches WHERE status IN ({placeholders}) ORDER BY created_at DESC",
+        ACTIVE_MATCH_STATUSES,
+    ).fetchall()
+    history = db.execute(
+        f"SELECT * FROM matches WHERE status NOT IN ({placeholders}) "
+        "ORDER BY created_at DESC LIMIT 100",
+        ACTIVE_MATCH_STATUSES,
+    ).fetchall()
+    # Teams that are free to be manually matched (exist and have no active match)
+    all_teams = [t["code"] for t in TEAMS]
+    busy = set()
+    for m in active:
+        busy.add(m["team_a"])
+        busy.add(m["team_b"])
+    free_teams = [c for c in all_teams if c not in busy]
+    return render_template(
+        "admin_matches.html",
+        queue=queue, active=active, history=history, free_teams=free_teams,
+    )
+
+
+@app.route("/admin/matches/create", methods=["POST"])
+@admin_required
+def admin_create_match():
+    team_a = request.form.get("team_a")
+    team_b = request.form.get("team_b")
+    if not team_a or not team_b or team_a == team_b:
+        return redirect(url_for("admin_matches"))
+    with matchmaking_lock:
+        db = get_db()
+        # Guard: neither team may already be in an active match.
+        if get_active_match_for_team(team_a, db=db) or get_active_match_for_team(team_b, db=db):
+            return redirect(url_for("admin_matches"))
+        match_row = create_team_match(team_a, team_b, db=db)
+    broadcast_match_found(match_row)
+    return redirect(url_for("admin_matches"))
+
+
+@app.route("/admin/matches/<match_id>/cancel", methods=["POST"])
+@admin_required
+def admin_cancel_match(match_id):
+    with matchmaking_lock:
+        db = get_db()
+        row = db.execute("SELECT * FROM matches WHERE id = ?", (match_id,)).fetchone()
+        if row and row["status"] in ACTIVE_MATCH_STATUSES:
+            db.execute(
+                "UPDATE matches SET status = 'cancelled', completed_at = ? WHERE id = ?",
+                (datetime.utcnow().isoformat(), match_id),
+            )
+            db.commit()
+            for code in (row["team_a"], row["team_b"]):
+                _notify_team(code, "team_match_update", match_view(
+                    db.execute("SELECT * FROM matches WHERE id = ?", (match_id,)).fetchone(),
+                    code,
+                ))
+    return redirect(url_for("admin_matches"))
+
+
+@app.route("/admin/matches/<match_id>/complete", methods=["POST"])
+@admin_required
+def admin_complete_match(match_id):
+    winner = request.form.get("winner_team") or None  # blank => draw
+    with matchmaking_lock:
+        db = get_db()
+        row = db.execute("SELECT * FROM matches WHERE id = ?", (match_id,)).fetchone()
+        if row and row["status"] in ACTIVE_MATCH_STATUSES:
+            if winner and winner not in (row["team_a"], row["team_b"]):
+                return redirect(url_for("admin_matches"))
+            db.execute(
+                "UPDATE matches SET status = 'completed', winner_team = ?, completed_at = ? "
+                "WHERE id = ?",
+                (winner, datetime.utcnow().isoformat(), match_id),
+            )
+            db.commit()
+            for code in (row["team_a"], row["team_b"]):
+                _notify_team(code, "team_match_update", match_view(
+                    db.execute("SELECT * FROM matches WHERE id = ?", (match_id,)).fetchone(),
+                    code,
+                ))
+    return redirect(url_for("admin_matches"))
+
+
 # --------------------------------------------------------------------------
 # Socket.IO events
 # --------------------------------------------------------------------------
@@ -660,6 +949,15 @@ def on_connect():
         print(f"[connect] user={user_id} pid={os.getpid()}", flush=True)
         sid_to_user[request.sid] = user_id
         user_to_sid[user_id] = request.sid
+        # Join the user's team broadcast room so every member of a team
+        # receives the same match notifications. Read from the DB, never trust
+        # a client-supplied team. On reconnect this re-joins automatically.
+        team_code = get_user_team(user_id)
+        if team_code:
+            join_room(team_room(team_code))
+            # Re-sync the client to the DB source of truth on (re)connect so a
+            # dropped connection can never leave the UI showing a stale state.
+            emit("team_state", team_state(team_code))
 
 
 @socketio.on("disconnect")
@@ -740,6 +1038,100 @@ def on_cancel_search():
     if user_id in waiting_queue:
         waiting_queue.remove(user_id)
     emit("search_cancelled", {})
+
+
+# --- team-vs-team matchmaking events ------------------------------------
+
+@socketio.on("sync_team_state")
+def on_sync_team_state():
+    """Client asks the server for the authoritative team state (initial load
+    and after every reconnect)."""
+    user_id = session.get("user_id")
+    if not user_id:
+        emit("team_error", {"code": "unauthenticated"})
+        return
+    team_code = get_user_team(user_id)
+    if not team_code:
+        emit("team_error", {"code": "no_team"})
+        return
+    join_room(team_room(team_code))  # make sure we're subscribed after reconnect
+    emit("team_state", team_state(team_code))
+
+
+@socketio.on("find_team_match")
+def on_find_team_match():
+    """A member clicks "Find Match" on behalf of their team."""
+    user_id = session.get("user_id")
+    if not user_id:
+        emit("team_error", {"code": "unauthenticated"})
+        return
+    team_code = get_user_team(user_id)
+    if not team_code:
+        emit("team_error", {"code": "no_team"})
+        return
+
+    # Everything that could race between two teams runs under one lock.
+    with matchmaking_lock:
+        db = get_db()
+
+        # 1. Already in an active match? Return it instead of making another.
+        existing = get_active_match_for_team(team_code, db=db)
+        if existing:
+            emit("team_match_found", match_view(existing, team_code))
+            return
+
+        # 2. Find an eligible opponent already waiting: a different team that
+        #    is queued and has no active match of its own.
+        candidates = db.execute(
+            "SELECT team_code FROM team_queue WHERE team_code != ? ORDER BY queued_at",
+            (team_code,),
+        ).fetchall()
+        opponent = None
+        for row in candidates:
+            other = row["team_code"]
+            if get_active_match_for_team(other, db=db):
+                # stale queue entry for a team already matched — clean it up
+                db.execute("DELETE FROM team_queue WHERE team_code = ?", (other,))
+                continue
+            opponent = other
+            break
+
+        if opponent:
+            db.commit()  # persist any stale-entry cleanup before creating
+            match_row = create_team_match(team_code, opponent, db=db)
+            broadcast_match_found(match_row)
+        else:
+            # 3. No opponent yet — enqueue (idempotent via PRIMARY KEY) and wait.
+            db.execute(
+                "INSERT OR IGNORE INTO team_queue (team_code, queued_at, queued_by) "
+                "VALUES (?, ?, ?)",
+                (team_code, datetime.utcnow().isoformat(), user_id),
+            )
+            db.commit()
+            _notify_team(
+                team_code,
+                "team_searching",
+                {"team": team_code, "team_name": team_display_name(team_code)},
+            )
+
+
+@socketio.on("cancel_team_search")
+def on_cancel_team_search():
+    user_id = session.get("user_id")
+    if not user_id:
+        return
+    team_code = get_user_team(user_id)
+    if not team_code:
+        return
+    with matchmaking_lock:
+        db = get_db()
+        db.execute("DELETE FROM team_queue WHERE team_code = ?", (team_code,))
+        db.commit()
+    _notify_team(
+        team_code,
+        "team_search_cancelled",
+        {"team": team_code},
+    )
 
 
 @socketio.on("join_game")
