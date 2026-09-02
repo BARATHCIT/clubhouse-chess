@@ -34,7 +34,10 @@ from flask_socketio import SocketIO, emit, join_room
 # --------------------------------------------------------------------------
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
-DB_PATH = os.path.join(BASE_DIR, "chess.db")
+# Vercel serverless functions have a read-only project directory. Keep the
+# existing SQLite behavior locally while using the writable temp directory in
+# production; the UI and route behavior remain unchanged.
+DB_PATH = os.path.join("/tmp" if os.environ.get("VERCEL") else BASE_DIR, "chess.db")
 
 app = Flask(__name__)
 app.config["SECRET_KEY"] = os.environ.get("SECRET_KEY", "dev-secret-change-me")
